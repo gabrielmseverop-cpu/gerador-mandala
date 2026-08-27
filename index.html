@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gerador de Mandala &amp; Paleta</title>
+<style>
+  :root {
+    --bg: #12101a;
+    --panel: #1c1930;
+    --panel-2: #262040;
+    --text: #ece9f7;
+    --muted: #a29dc0;
+    --accent: #b98bff;
+    --border: #322c52;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 48px;
+    gap: 20px;
+  }
+  h1 {
+    font-size: 1.5rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    text-align: center;
+  }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--muted); font-size: .9rem; text-align: center; margin-top: -12px; }
+
+  .stage {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    justify-content: center;
+    align-items: flex-start;
+    width: 100%;
+    max-width: 980px;
+  }
+
+  .canvas-wrap {
+    background: radial-gradient(circle at 50% 40%, #211d38, #14121f);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 18px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.4);
+  }
+  canvas {
+    display: block;
+    border-radius: 10px;
+    width: 460px;
+    height: 460px;
+    max-width: 78vw;
+    max-height: 78vw;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    width: 320px;
+    max-width: 92vw;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .control label {
+    display: flex;
+    justify-content: space-between;
+    font-size: .82rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .control label b { color: var(--text); font-weight: 600; }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  select {
+    width: 100%;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: .9rem;
+  }
+
+  .row { display: flex; gap: 10px; }
+  button {
+    flex: 1;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: .88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .08s ease, background .15s ease;
+  }
+  button:hover { background: #322a55; }
+  button:active { transform: scale(.97); }
+  button.primary { background: var(--accent); color: #1a1030; border-color: transparent; }
+  button.primary:hover { background: #c9a3ff; }
+
+  .palette {
+    display: flex;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .swatch {
+    flex: 1;
+    height: 54px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 4px;
+    font-size: .62rem;
+    font-family: ui-monospace, "Cascadia Code", monospace;
+    color: rgba(0,0,0,.55);
+    cursor: pointer;
+    transition: flex .2s ease;
+  }
+  .swatch:hover { flex: 1.6; color: rgba(0,0,0,.85); }
+  .hint { font-size: .75rem; color: var(--muted); text-align: center; }
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--accent);
+    color: #1a1030;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: .85rem;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: all .3s ease;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+  <h1>Gerador de <span>Mandala</span> &amp; Paleta</h1>
+  <p class="sub">Mexa nos controles &mdash; a arte e as cores mudam em tempo real.</p>
+
+  <div class="stage">
+    <div class="canvas-wrap">
+      <canvas id="art" width="900" height="900"></canvas>
+    </div>
+
+    <div class="panel">
+      <div class="control">
+        <label>Simetria <b id="symVal">8</b></label>
+        <input type="range" id="sym" min="3" max="24" value="8" />
+      </div>
+      <div class="control">
+        <label>Camadas <b id="layersVal">6</b></label>
+        <input type="range" id="layers" min="2" max="14" value="6" />
+      </div>
+      <div class="control">
+        <label>Complexidade <b id="detailVal">5</b></label>
+        <input type="range" id="detail" min="1" max="12" value="5" />
+      </div>
+      <div class="control">
+        <label>Matiz base <b id="hueVal">265&deg;</b></label>
+        <input type="range" id="hue" min="0" max="360" value="265" />
+      </div>
+      <div class="control">
+        <label>Harmonia</label>
+        <select id="scheme">
+          <option value="analogous">Análoga</option>
+          <option value="complementary">Complementar</option>
+          <option value="triadic">Tríade</option>
+          <option value="tetradic">Tétrade</option>
+          <option value="mono">Monocromática</option>
+        </select>
+      </div>
+
+      <div class="palette" id="palette"></div>
+      <p class="hint">Clique numa cor para copiar o HEX</p>
+
+      <div class="row">
+        <button id="randomize">Aleatório</button>
+        <button id="animate">Girar</button>
+      </div>
+      <div class="row">
+        <button class="primary" id="download">Baixar PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+const canvas = document.getElementById('art');
+const ctx = canvas.getContext('2d');
+const S = canvas.width;
+
+const els = {
+  sym: document.getElementById('sym'),
+  layers: document.getElementById('layers'),
+  detail: document.getElementById('detail'),
+  hue: document.getElementById('hue'),
+  scheme: document.getElementById('scheme'),
+};
+const out = {
+  sym: document.getElementById('symVal'),
+  layers: document.getElementById('layersVal'),
+  detail: document.getElementById('detailVal'),
+  hue: document.getElementById('hueVal'),
+};
+
+let spin = 0;
+let spinning = false;
+let seed = Math.random() * 1000;
+
+function rng(n) {
+  // deterministic pseudo-random from seed + n
+  const x = Math.sin(seed + n * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+function buildPalette() {
+  const base = +els.hue.value;
+  const scheme = els.scheme.value;
+  let hues;
+  switch (scheme) {
+    case 'complementary': hues = [base, base + 30, base + 180, base + 210, base + 15]; break;
+    case 'triadic':       hues = [base, base + 120, base + 240, base + 60, base + 180]; break;
+    case 'tetradic':      hues = [base, base + 90, base + 180, base + 270, base + 45]; break;
+    case 'mono':          hues = [base, base, base, base, base]; break;
+    default:              hues = [base - 40, base - 20, base, base + 20, base + 40]; break;
+  }
+  return hues.map((h, i) => {
+    const hh = ((h % 360) + 360) % 360;
+    const light = scheme === 'mono' ? 30 + i * 13 : 45 + (i % 2) * 20;
+    const sat = scheme === 'mono' ? 45 + i * 8 : 60 + (i % 3) * 12;
+    return `hsl(${hh.toFixed(0)}, ${sat}%, ${light}%)`;
+  });
+}
+
+function hslToHex(hsl) {
+  const m = hsl.match(/hsl\(([\d.]+),\s*([\d.]+)%,\s*([\d.]+)%\)/);
+  let [h, s, l] = [ +m[1], +m[2] / 100, +m[3] / 100 ];
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+  const mm = l - c / 2;
+  let r, g, b;
+  if (h < 60) [r, g, b] = [c, x, 0];
+  else if (h < 120) [r, g, b] = [x, c, 0];
+  else if (h < 180) [r, g, b] = [0, c, x];
+  else if (h < 240) [r, g, b] = [0, x, c];
+  else if (h < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  const toHex = v => Math.round((v + mm) * 255).toString(16).padStart(2, '0');
+  return '#' + toHex(r) + toHex(g) + toHex(b);
+}
+
+function renderPalette(colors) {
+  const wrap = document.getElementById('palette');
+  wrap.innerHTML = '';
+  colors.forEach(col => {
+    const hex = hslToHex(col);
+    const d = document.createElement('div');
+    d.className = 'swatch';
+    d.style.background = col;
+    d.textContent = hex.toUpperCase();
+    d.onclick = () => {
+      navigator.clipboard.writeText(hex.toUpperCase()).then(() => toast('Copiado ' + hex.toUpperCase()));
+    };
+    wrap.appendChild(d);
+  });
+}
+
+function draw() {
+  const sym = +els.sym.value;
+  const layers = +els.layers.value;
+  const detail = +els.detail.value;
+  const colors = buildPalette();
+  renderPalette(colors);
+
+  // background
+  const bgGrad = ctx.createRadialGradient(S/2, S/2, 0, S/2, S/2, S/2);
+  bgGrad.addColorStop(0, '#1a1730');
+  bgGrad.addColorStop(1, '#0d0b16');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, S, S);
+
+  ctx.save();
+  ctx.translate(S / 2, S / 2);
+  ctx.rotate(spin);
+
+  const maxR = S * 0.46;
+  for (let layer = layers; layer >= 1; layer--) {
+    const t = layer / layers;
+    const radius = maxR * t;
+    const col = colors[layer % colors.length];
+    const petals = sym;
+
+    ctx.save();
+    ctx.rotate(rng(layer) * Math.PI);
+    for (let i = 0; i < petals; i++) {
+      ctx.rotate((Math.PI * 2) / petals);
+      ctx.save();
+
+      const shapeType = Math.floor(rng(layer * 3 + 1) * 3);
+      const w = radius * (0.18 + rng(layer + 5) * 0.22);
+      const off = radius * (0.55 + rng(layer + 2) * 0.4);
+
+      ctx.globalAlpha = 0.55 + 0.4 * (1 - t);
+      ctx.fillStyle = col;
+      ctx.strokeStyle = colors[(layer + 2) % colors.length];
+      ctx.lineWidth = 2 + detail * 0.6;
+
+      ctx.beginPath();
+      if (shapeType === 0) {
+        // petal / leaf
+        ctx.moveTo(0, -off + w);
+        ctx.quadraticCurveTo(w, -off - w * 0.2, 0, -off - w * 2);
+        ctx.quadraticCurveTo(-w, -off - w * 0.2, 0, -off + w);
+        ctx.fill();
+      } else if (shapeType === 1) {
+        // circle
+        ctx.arc(0, -off, w * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // polygon
+        const sides = 3 + Math.floor(rng(layer + i) * detail);
+        for (let s = 0; s <= sides; s++) {
+          const a = (s / sides) * Math.PI * 2;
+          const px = Math.cos(a) * w;
+          const py = -off + Math.sin(a) * w;
+          s === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // connecting ring
+    ctx.globalAlpha = 0.3;
+    ctx.strokeStyle = colors[layer % colors.length];
+    ctx.lineWidth = 1.5 + detail * 0.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // center
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = colors[0];
+  ctx.beginPath();
+  ctx.arc(0, 0, maxR * 0.08, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function updateLabels() {
+  out.sym.textContent = els.sym.value;
+  out.layers.textContent = els.layers.value;
+  out.detail.textContent = els.detail.value;
+  out.hue.textContent = els.hue.value + '°';
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+Object.values(els).forEach(el => {
+  el.addEventListener('input', () => { updateLabels(); draw(); });
+});
+
+document.getElementById('randomize').onclick = () => {
+  seed = Math.random() * 1000;
+  els.sym.value = 3 + Math.floor(Math.random() * 22);
+  els.layers.value = 3 + Math.floor(Math.random() * 11);
+  els.detail.value = 1 + Math.floor(Math.random() * 11);
+  els.hue.value = Math.floor(Math.random() * 360);
+  const schemes = ['analogous', 'complementary', 'triadic', 'tetradic', 'mono'];
+  els.scheme.value = schemes[Math.floor(Math.random() * schemes.length)];
+  updateLabels();
+  draw();
+};
+
+document.getElementById('animate').onclick = () => {
+  spinning = !spinning;
+  if (spinning) loop();
+};
+function loop() {
+  if (!spinning) return;
+  spin += 0.004;
+  draw();
+  requestAnimationFrame(loop);
+}
+
+document.getElementById('download').onclick = () => {
+  const link = document.createElement('a');
+  link.download = 'mandala.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  toast('Imagem baixada');
+};
+
+updateLabels();
+draw();
+</script>
+</body>
+</html>
